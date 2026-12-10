@@ -51,3 +51,6 @@ rsconnect/
 # Figures
 *.png
 *.pdf
+
+# data
+*.csv
