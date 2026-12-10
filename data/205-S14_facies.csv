@@ -1,0 +1,10 @@
+top_m,base_m,facies,col
+0.0,7.2,beach ridge/delta front,#FFFF00
+7.2,8.6,prodelta/offshore,#4876FF
+8.6,13.9,beach ridge/delta front,#FFFF00
+13.9,14.9,prodelta/offshore,#4876FF
+14.9,17.0,beach ridge/delta front,#FFFF00
+17.0,26.3,prodelta/offshore,#4876FF
+26.3,27.7,transgressive sand sheet,#FFA500
+27.7,30.9,lagoon/bay,#87CEFA
+30.9,35.1,poorly drained floodplain,#C0FF3E

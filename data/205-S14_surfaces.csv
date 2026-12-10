@@ -1,0 +1,7 @@
+surface,depth_m,col,lty,lwd,where,source
+modern surface,0.0,black,2,1,range chart,paper code
+millennial flooding surface,8.7,black,1,2,parasequence column,digitised
+centennial flooding surface,14.9,black,3,1.5,parasequence column,digitised
+maximum flooding surface,26.3,forestgreen,1,1.5,all,paper code
+millennial flooding surface,30.95,black,1,2,parasequence column,digitised
+transgressive surface,31.7,cornflowerblue,1,1.5,all,paper code

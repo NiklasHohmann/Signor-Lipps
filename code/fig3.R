@@ -228,6 +228,7 @@ extbar <- split(df_lo, df_lo$panel)
 np <- length(extln)
 # plot panels
 pdf('figs/figure 3.pdf', width = 4, height = 6)
+dev.control("enable") # record display list so the plot can be copied to png below
 pannum <- rep(seq(1:(2 * np)), time = rep(c(2, 1), np))
 matrix(pannum, 4, 9, byrow = T)
 par(oma = c(2, 2, 1, 1), mar = c(1, 1, 0.5, 0))
@@ -441,4 +442,6 @@ rect(
   lwd = 1.5,
   xpd = NA
 )
-dev.off()
+dev.copy(png, 'figs/figure 3.png', width = 4, height = 6, units = "in", res = 1200)
+dev.off() # png
+dev.off() # pdf

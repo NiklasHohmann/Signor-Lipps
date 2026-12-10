@@ -1,0 +1,9 @@
+column,label,top_m,base_m,fill
+systems_tract,HST,0.0,26.3,#FFFFFF
+systems_tract,TST,26.3,31.7,#FFFFFF
+systems_tract,LST,31.7,35.1,#FFFFFF
+parasequence,PS 8,0.0,8.7,#D20000
+parasequence,PS 7,8.7,26.3,#FF8080
+parasequence,condensed (PS 2-6),26.3,27.7,#9A9A9A
+parasequence,PS 2,27.7,30.95,#2E7DFE
+parasequence,PS 1,30.95,31.7,#B0CDF0
