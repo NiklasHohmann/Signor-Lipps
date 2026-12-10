@@ -12,8 +12,13 @@ set.seed(20261210)
 well  <- "205-S14"
 units <- read.csv("data/205-S14_units.csv",  stringsAsFactors = FALSE)
 fac   <- read.csv("data/205-S14_facies.csv", stringsAsFactors = FALSE)
-beds  <- read.csv("data/205-S14_beds.csv",   stringsAsFactors = FALSE)
-ticks <- read.csv("data/205-S14_litho_ticks.csv")
+# litholog (digitised): right-hand edge of the log as (depth, width) vertices,
+# horizontal lines (bed boundaries, thin-layer ticks), black-filled intervals,
+# and the grain-size scale (m, si, s). Width = grain size.
+outl   <- read.csv("data/205-S14_litho_outline.csv", stringsAsFactors = FALSE)
+llines <- read.csv("data/205-S14_litho_lines.csv",   stringsAsFactors = FALSE)
+lfill  <- read.csv("data/205-S14_litho_fill.csv",    stringsAsFactors = FALSE)
+lscale <- read.csv("data/205-S14_litho_scale.csv",   stringsAsFactors = FALSE)
 surf  <- read.csv("data/205-S14_surfaces.csv", stringsAsFactors = FALSE)
 MFS <- surf$depth_m[surf$surface == "maximum flooding surface"]
 TS  <- surf$depth_m[surf$surface == "transgressive surface"]
@@ -99,19 +104,27 @@ p_fac <- ggplot(fac) +
   geom_rect(aes(xmin = 0.1, xmax = 0.9, ymin = top_m, ymax = base_m, fill = col)) +
   seq_lines + strat_scales()
 
-# (c) litholog
+# (c) litholog: outline polygon (width = grain size), black-filled intervals,
+# bed boundaries and thin-layer ticks
+log_base <- max(outl$depth_m)
+log_poly <- data.frame(x = c(0, outl$width, 0),
+                       y = c(min(outl$depth_m), outl$depth_m, log_base))
+scale_y  <- log_base + 0.5                     # grain-size scale just below the log
 p_lith <- ggplot() +
-  geom_rect(data = beds, aes(xmin = 0, xmax = width, ymin = top_m, ymax = base_m),
-            fill = "white", colour = "black", linewidth = lw(0.5)) +
-  geom_segment(lineend = "round", data = ticks,
+  geom_polygon(data = log_poly, aes(x, y), fill = "white", colour = "black",
+               linewidth = lw(0.5), linejoin = "mitre") +
+  geom_rect(data = lfill, aes(xmin = 0, xmax = width, ymin = top_m, ymax = base_m,
+                              fill = col)) +
+  geom_segment(lineend = "butt", data = llines,
                aes(x = 0, xend = width, y = depth_m, yend = depth_m), linewidth = lw(0.5)) +
   seq_lines +
-  # grain-size ticks and labels directly below the base of the log
-  annotate("segment", x = c(0.42, 0.67, 0.92), xend = c(0.42, 0.67, 0.92),
-           y = max(beds$base_m), yend = max(beds$base_m) + 0.6, linewidth = lw(0.5)) +
-  annotate("text", x = c(0.42, 0.67, 0.92), y = max(beds$base_m) + 0.9,
-           label = c("m", "si", "s"), vjust = 1, size = fs_pt(0.65) / .pt,
-           family = "serif") +
+  # grain-size scale: line from 0 to the coarsest class, ticks and labels below
+  annotate("segment", x = 0, xend = max(lscale$width), y = scale_y, yend = scale_y,
+           linewidth = lw(0.5)) +
+  annotate("segment", x = lscale$width, xend = lscale$width,
+           y = scale_y, yend = scale_y + 0.5, linewidth = lw(0.5)) +
+  annotate("text", x = lscale$width, y = scale_y + 0.8, label = lscale$tick,
+           vjust = 1, size = fs_pt(0.6) / .pt, family = "serif") +
   strat_scales(clip = "off")
 
 # (d), (e) range charts: observed and simulated
@@ -186,8 +199,9 @@ lo_hist <- function(lo, data)
 h <- rbind(lo_hist(r_obs$lo, "observed"), lo_hist(r_sim$lo, "simulated"))
 h_obs <- h[h$data == "observed", ]
 h_sim <- h[h$data == "simulated", ]
-n_max <- max(h$n)
-xlim_h <- c(0, n_max * 1.05)
+h_max <- 10                                     # fixed axis range (occurrences)
+stopifnot(max(h$n) <= h_max)                    # axis must cover all bars
+xlim_h <- c(0, h_max * 1.03)
 col_sim <- "grey70"
 
 # surface labels, outside the right edge of the histogram
@@ -203,20 +217,22 @@ p_hist <- ggplot() +
             fill = NA, colour = "black", linewidth = lw(0.8)) +  # observed: outline
   seq_lines +
   # key, in the gap between the upper and lower clusters of LOs
-  annotate("rect", xmin = 0.45 * n_max, xmax = 0.55 * n_max, ymin = 20, ymax = 21,
+  annotate("rect", xmin = 0.45 * h_max, xmax = 0.55 * h_max, ymin = 20, ymax = 21,
            fill = col_sim) +
-  annotate("rect", xmin = 0.45 * n_max, xmax = 0.55 * n_max, ymin = 21.8, ymax = 22.8,
+  annotate("rect", xmin = 0.45 * h_max, xmax = 0.55 * h_max, ymin = 21.8, ymax = 22.8,
            fill = NA, colour = "black", linewidth = lw(0.8)) +
-  annotate("text", x = 0.6 * n_max, y = c(20.5, 22.3), label = c("simulated", "observed"),
+  annotate("text", x = 0.6 * h_max, y = c(20.5, 22.3), label = c("simulated", "observed"),
            hjust = 0, size = leg_txt, family = "serif") +
-  geom_text(data = surf_lab, aes(x = xlim_h[2] + 0.04 * n_max, y = y, label = label),
+  geom_text(data = surf_lab, aes(x = xlim_h[2] + 0.04 * h_max, y = y, label = label),
             hjust = 0, lineheight = 0.9, size = leg_txt, family = "serif") +
   strat_scales(xlim = xlim_h, clip = "off") +
-  scale_x_continuous(breaks = scales::breaks_pretty(3), guide = guide_axis(cap = "both")) +
+  scale_x_continuous(breaks = seq(0, h_max, 5), minor_breaks = 0:h_max,
+                     guide = guide_axis(cap = "both", minor.ticks = TRUE)) +
   labs(x = "last occurrences\nper sampling level") +
   theme(axis.text.x  = element_text(margin = margin(t = 2)),
         axis.line.x  = element_line(linewidth = lw(1)),
         axis.ticks.x = element_line(linewidth = lw(1)),
+        axis.minor.ticks.length.x = rel(0.5),                    # unlabelled 1-steps
         axis.title.x = element_text(size = fs_pt(0.65), margin = margin(t = 4)),
         plot.margin  = margin(0, 42, 0, 6))                      # room for surface labels
 

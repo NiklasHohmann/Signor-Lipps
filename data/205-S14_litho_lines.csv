@@ -1,0 +1,25 @@
+depth_m,width,x_px,type
+0.0,0.733,248.5,top of log
+14.0,0.672,245,bed boundary
+14.31,0.69,246,bed boundary
+14.57,0.672,245,bed boundary
+14.95,0.672,245,bed boundary
+17.5,0.655,244,bed boundary
+17.75,0.655,244,bed boundary
+19.07,0.569,239,thin layer tick
+21.3,0.569,239,thin layer tick
+23.37,0.569,239,thin layer tick
+25.08,0.569,239,thin layer tick
+25.44,0.517,236,bed boundary
+25.89,0.517,236,bed boundary
+26.45,0.707,247,bed boundary
+27.9,0.776,251,bed boundary
+28.4,0.569,239,thin layer tick
+29.24,0.569,239,thin layer tick
+30.25,0.569,239,thin layer tick
+31.14,0.345,226,bed boundary
+31.62,0.345,226,bed boundary
+32.18,0.603,241,bed boundary
+33.22,0.759,250,bed boundary
+34.0,0.69,246,bed boundary
+35.05,0.759,250,base of log
