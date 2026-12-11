@@ -1,8 +1,10 @@
 library(StratPal)
 library(ggplot2)
-library(ggpubr)
+library(patchwork)
 library(ggnewscale)
 library(ggpattern)
+
+source("code/plot_settings.R")
 
 set.seed(904003)
 
@@ -11,6 +13,7 @@ col_orig <- "#E69F00"
 col_sampling <- "#009E73"
 
 avg_rate <- 2
+n_taxa <- 40 # taxa per panel
 t_min <- 0
 t_max <- 3.2
 
@@ -98,9 +101,12 @@ line_plot_sampling <- function(
   f_ext,
   n_taxa,
   t_range,
-  names_tax = LETTERS[1:n_taxa],
+  names_tax = seq_len(n_taxa),
   sort_by = "observed extinction",
-  allow_singletons = TRUE
+  allow_singletons = TRUE,
+  tag = NULL,
+  binwidth = 0.1, # histogram bin width [Myr]
+  hist_max = 10 # histogram count axis maximum, same in all panels
 ) {
   ifelse(allow_singletons, min_occ <- 1, min_occ <- 2)
   t <- t_range
@@ -175,38 +181,38 @@ line_plot_sampling <- function(
 
   # first & last occ, ranges etc.
   df_ext_true <- data.frame(
-    taxon = factor(names_tax),
+    taxon = names_tax,
     t = true_ext,
     type = rep("ext", length(names_tax))
   )
   df_ext_obs <- data.frame(
-    taxon = factor(names_tax),
+    taxon = names_tax,
     t = last_occ,
     type = rep("LO", length(names_tax))
   )
   df_orig_true <- data.frame(
-    taxon = factor(names_tax),
+    taxon = names_tax,
     t = true_origin,
     type = rep("orig", length(names_tax))
   )
   df_orig_obs <- data.frame(
-    taxon = factor(names_tax),
+    taxon = names_tax,
     t = first_occ,
     type = rep("FO", length(names_tax))
   )
 
   df_unobs_range_top <- data.frame(
-    taxon = factor(rep(names_tax, 2)),
+    taxon = rep(names_tax, 2),
     lim = c(true_ext, last_occ),
     type = rep("uru", length(names_tax) * 2)
   )
   df_unobs_range_bottom <- data.frame(
-    taxon = factor(rep(names_tax, 2)),
+    taxon = rep(names_tax, 2),
     lim = c(true_origin, first_occ),
     type = rep("lur", length(names_tax) * 2)
   )
   df_obs_range <- data.frame(
-    taxon = factor(rep(names_tax, 2)),
+    taxon = rep(names_tax, 2),
     lim = c(first_occ, last_occ),
     type = rep("or", length(names_tax) * 2)
   )
@@ -240,7 +246,8 @@ line_plot_sampling <- function(
   h <- diff(bg_fill_sampling$y)[1]
   bg_fill_sampling$ymin <- bg_fill_sampling$y - h / 2
   bg_fill_sampling$ymax <- bg_fill_sampling$y + h / 2
-  bg_fill_sampling$sampling <- f_sampling(bg_fill_sampling$y)
+  bg_fill_sampling$sampling <- f_sampling(bg_fill_sampling$y) /
+    max(f_sampling(bg_fill_sampling$y)) # relative, same colour bar in all panels
 
   rect_ext_1 <- data.frame(ymin = 1.5, ymax = 2)
   rect_ext_2 <- data.frame(ymin = 2.5, ymax = 3)
@@ -257,8 +264,8 @@ line_plot_sampling <- function(
       high = col_sampling,
       name = "Sampling probability",
       guide = guide_colorbar(order = 1),
-      limits = c(0, max(bg_fill_sampling$sampling)),
-      breaks = range(bg_fill_sampling$sampling),
+      limits = c(0, 1),
+      breaks = c(0, 1),
       labels = c("low", "high")
     ) +
     geom_rect_pattern(
@@ -303,7 +310,7 @@ line_plot_sampling <- function(
     ) +
     geom_line(
       data = df_ranges,
-      aes(x = taxon, y = lim, linetype = type),
+      aes(x = taxon, y = lim, linetype = type, group = interaction(taxon, type)),
       show.legend = FALSE
     ) +
     scale_linetype_manual(
@@ -327,19 +334,55 @@ line_plot_sampling <- function(
     scale_shape_manual(
       values = c(ext = 4, LO = 19, occ = 19, FO = 19, orig = 4)
     ) +
+    scale_x_continuous(breaks = seq(0, n_taxa, 10)) +
     scale_y_continuous(expand = expansion(0)) +
     coord_cartesian(ylim = c(min(t), max(t))) +
-    labs(x = "Taxon", y = "Time [Myr]")
-  return(p)
+    labs(x = "Taxon", y = "Time [Myr]", tag = tag) +
+    theme_spec()
+
+  # histogram of true extinction times and last occurrences, same time axis
+  df_hist <- rbind(df_ext_true, df_ext_obs)
+  df_hist$type <- factor(df_hist$type, levels = c("ext", "LO"))
+  bins <- cut(df_hist$t, seq(min(t), max(t) + binwidth, by = binwidth), right = FALSE)
+  stopifnot(max(table(bins, df_hist$type)) <= hist_max) # axis must cover all bars
+  h <- ggplot(df_hist, aes(y = t, fill = type, colour = type)) +
+    geom_histogram(
+      binwidth = binwidth,
+      boundary = 0,
+      position = "identity",
+      linewidth = lw_pt(0.5)
+    ) +
+    scale_fill_manual(
+      name = NULL,
+      values = c(ext = "grey70", LO = NA),
+      labels = c(ext = "True extinction", LO = "Last occurrence")
+    ) +
+    scale_colour_manual(
+      name = NULL,
+      values = c(ext = NA, LO = "red"),
+      labels = c(ext = "True extinction", LO = "Last occurrence")
+    ) +
+    scale_x_continuous(breaks = seq(0, hist_max, 5)) +
+    scale_y_continuous(expand = expansion(0)) +
+    coord_cartesian(xlim = c(0, hist_max), ylim = c(min(t), max(t)), expand = FALSE) +
+    labs(x = "Count") +
+    theme_spec() +
+    theme(
+      axis.title.y = element_blank(),
+      axis.text.y = element_blank()
+    )
+
+  return(p + h + plot_layout(widths = c(4, 1)))
 }
 
 p2 <- line_plot_sampling(
   prob2,
   f_origin,
   f_ext,
-  20,
+  n_taxa,
   t_range = c(0, 3.2),
-  sort_by = "observed extinction"
+  sort_by = "observed extinction",
+  tag = "A"
 )
 p2
 
@@ -347,9 +390,10 @@ p3 <- line_plot_sampling(
   prob3,
   f_origin,
   f_ext,
-  20,
+  n_taxa,
   t_range = c(0, 3.2),
-  sort_by = "observed extinction"
+  sort_by = "observed extinction",
+  tag = "B"
 )
 p3
 
@@ -357,9 +401,10 @@ p4 <- line_plot_sampling(
   prob4,
   f_origin,
   f_ext,
-  20,
+  n_taxa,
   t_range = c(0, 3.2),
-  sort_by = "observed extinction"
+  sort_by = "observed extinction",
+  tag = "C"
 )
 p4
 
@@ -367,22 +412,15 @@ p5 <- line_plot_sampling(
   prob5,
   f_origin,
   f_ext,
-  20,
+  n_taxa,
   t_range = c(0, 3.2),
-  sort_by = "observed extinction"
+  sort_by = "observed extinction",
+  tag = "D"
 )
 p5
 
-p <- ggarrange(
-  p2,
-  p3,
-  p4,
-  p5,
-  ncol = 2,
-  nrow = 2,
-  common.legend = TRUE,
-  legend = "bottom",
-  labels = LETTERS[1:4]
-)
+p <- wrap_plots(p2, p3, p4, p5, ncol = 2) +
+  plot_layout(guides = "collect") &
+  theme(legend.position = "bottom")
 p
-ggsave(filename = "figs/fig4.png", plot = p, bg = "white")
+save_fig(p, "fig4", width = 170, height = 170)
