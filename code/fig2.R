@@ -97,7 +97,7 @@ p_st <- ggplot(st) +
   geom_text(aes(x = 0.5, y = (top_m + base_m) / 2, label = label),
             angle = 90, size = fs_text(spec$size_tick), family = spec$font) +
   seq_lines + strat_scales(clip = "off") + y_axis +
-  labs(y = "stratigraphic position (m)") +
+  labs(y = "Stratigraphic position [m]") +
   theme(axis.title.y = element_text(angle = 90, size = spec$size_axis, margin = margin(r = 4)))
 
 # (b) facies associations
@@ -126,7 +126,7 @@ p_lith <- ggplot() +
   annotate("segment", x = lscale$width, xend = lscale$width,
            y = scale_y, yend = scale_y + 0.5, linewidth = lw(0.5)) +
   annotate("text", x = lscale$width, y = scale_y + 0.8,
-           label = c(m = "mud", si = "silt", s = "sand")[lscale$tick],
+           label = c(m = "Mud", si = "Silt", s = "Sand")[lscale$tick],
            angle = 90, hjust = 1, vjust = 0.5,
            size = fs_text(spec$size_tick), family = spec$font) +
   strat_scales(clip = "off")
@@ -153,11 +153,11 @@ range_chart <- function(r, label, pleis) {
                aes(x, y), shape = 16, stroke = 0, size = 1.6 / .pt) +
     geom_point(data = ranges, aes(x, lo), shape = 16, stroke = 0,
                size = 3.2 / .pt) +                      # last occurrences
-    annotate("text", x = 3, y = 3, label = label, hjust = 0,
+    annotate("text", x = 3, y = 1.3, label = label, hjust = 0,
              size = fs_text(spec$size_axis), family = spec$font) +
     strat_scales(xlim = pad(c(0, 80)), clip = "off") +   # labels may sit in the margin
     scale_x_continuous(breaks = seq(0, 80, 20), guide = guide_axis(cap = "both")) +
-    labs(x = "species") +
+    labs(x = "Species") +
     y_axis +
     theme(axis.text.x  = element_text(margin = margin(t = 2)),
           axis.line.x  = element_line(linewidth = lw(1)),
@@ -169,10 +169,11 @@ range_chart <- function(r, label, pleis) {
 # legend for the facies column, placed in the empty upper left of the
 # observed panel
 fac_leg <- unique(fac[, c("facies", "col")])
+fac_leg$facies <- paste0(toupper(substr(fac_leg$facies, 1, 1)), substring(fac_leg$facies, 2))  # sentence case
 fac_leg$y <- 7 + 1.8 * (seq_len(nrow(fac_leg)) - 1)
 leg_txt  <- fs_text(spec$size_tick)
 legend_layers <- list(
-  annotate("text", x = 3, y = 5.4, label = "facies", hjust = 0, fontface = "bold",
+  annotate("text", x = 3, y = 5.4, label = "Facies", hjust = 0, fontface = "bold",
            size = leg_txt, family = spec$font),
   geom_rect(data = fac_leg, aes(xmin = 3, xmax = 6, ymin = y - 0.6, ymax = y + 0.6,
                                 fill = col),
@@ -206,8 +207,8 @@ col_sim <- "grey70"
 
 # surface labels, outside the right edge of the histogram
 surf_lab <- data.frame(y = c(0, MFS, TS),
-                       label = c("modern surface", "maximum flooding\nsurface",
-                                 "transgressive\nsurface"))
+                       label = c("Modern surface", "Maximum flooding\nsurface",
+                                 "Transgressive\nsurface"))
 
 p_hist <- ggplot() +
   geom_hline(lineend = "round", yintercept = 0, linetype = 2, linewidth = lw(1)) +
@@ -221,14 +222,14 @@ p_hist <- ggplot() +
            fill = col_sim) +
   annotate("rect", xmin = 0.45 * h_max, xmax = 0.55 * h_max, ymin = 21.8, ymax = 22.8,
            fill = NA, colour = "black", linewidth = lw(0.8)) +
-  annotate("text", x = 0.6 * h_max, y = c(20.5, 22.3), label = c("simulated", "observed"),
+  annotate("text", x = 0.6 * h_max, y = c(20.5, 22.3), label = c("Simulated", "Observed"),
            hjust = 0, size = leg_txt, family = spec$font) +
   geom_text(data = surf_lab, aes(x = xlim_h[2] + 0.04 * h_max, y = y, label = label),
             hjust = 0, lineheight = 0.9, size = leg_txt, family = spec$font) +
   strat_scales(xlim = xlim_h, clip = "off") +
   scale_x_continuous(breaks = seq(0, h_max, 5), minor_breaks = 0:h_max,
                      guide = guide_axis(cap = "both", minor.ticks = TRUE)) +
-  labs(x = "last occurrences\nper sampling level") +
+  labs(x = "Last occurrences\nper sampling level") +
   theme(axis.text.x  = element_text(margin = margin(t = 2)),
         axis.line.x  = element_line(linewidth = lw(1)),
         axis.ticks.x = element_line(linewidth = lw(1)),
@@ -250,5 +251,5 @@ p_hist <- p_hist + panel_tag("D", 0)
 widths <- c(0.42, 0.38, 0.9, 5, 5, 1.6)
 fig <- wrap_plots(p_st, p_fac, p_lith, p_obs, p_sim, p_hist, nrow = 1, widths = widths) +
   plot_annotation(theme = theme(plot.margin = margin(12, 5.5, 5.5, 5.5)))  # room for tags
-save_fig(fig, "fig2", width = 170, height = 100)
+save_fig(fig, "fig2", width = 170, height = 80)
 

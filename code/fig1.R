@@ -459,9 +459,9 @@ line_plot_full <- function(
       x = 0.3,
       y = c(0.25, 1.75, 2.75),
       label = c(
-        "origination pulse",
-        "weak extinction pulse",
-        "intense extinction pulse"
+        "Origination pulse",
+        "Weak extinction pulse",
+        "Intense extinction pulse"
       ),
       hjust = 0,
       fill = alpha("white", 0.8),
@@ -474,7 +474,7 @@ line_plot_full <- function(
       ylim = c(min(t), max(t)),
       expand = FALSE,
     ) +
-    labs(x = "Taxon", y = "Time [Myr]", title = "Range truncation", tag = tag) +
+    labs(x = "Taxon", y = "Time [Myr]", title = "True vs. observed ranges", tag = tag) +
     guides(
       color = guide_legend(position = "bottom", order = 1),
       linetype = guide_legend(position = "bottom", order = 2)
@@ -500,10 +500,10 @@ line_plot_full <- function(
   rate_max <- 5 * ceiling(max(df_rate$rate) / 5)
   k <- count_max / rate_max # rate -> count axis
   type_labels <- c(
-    orig = "Origination",
-    FO = "First occurrence",
-    ext = "Extinction",
-    LO = "Last occurrence"
+    orig = "Originations",
+    FO = "First occurrences",
+    ext = "Extinctions",
+    LO = "Last occurrences"
   )
   tint <- function(col) colorRampPalette(c(col, "white"))(3)[2] # 50 % lighter
 
@@ -544,8 +544,9 @@ line_plot_full <- function(
         breaks = seq(0, count_max, 5),
         sec.axis = sec_axis(
           ~ . / k,
-          name = "Rate [taxa/Myr]",
-          breaks = seq(0, rate_max, 5)
+          name = "Rate",
+          breaks = c(0, rate_max),
+          labels = c("0", "High")
         )
       ) +
       scale_y_continuous(expand = expansion(0)) +
@@ -624,4 +625,4 @@ p <- (p3) /
   (p2 | p1) +
   plot_layout(heights = c(1.35, 1)) # panel tags set per plot (A has two subplots)
 p
-save_fig(p, "fig1", width = 170, height = 170)
+save_fig(p, "fig1", width = 170, height = 150)
