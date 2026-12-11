@@ -249,8 +249,8 @@ line_plot_full <- function(
   names_tax = seq_len(n_taxa),
   sort_by = "observed extinction",
   allow_singletons = TRUE,
-  plot_occ_legend = FALSE,
-  plot_range_legend = FALSE,
+  plot_occ_legend = TRUE,
+  plot_range_legend = TRUE,
   binwidth = 0.1, # histogram bin width [Myr]
   tag = NULL
 ) {
@@ -375,13 +375,29 @@ line_plot_full <- function(
       )
     )
   }
+  # drawing order: occurrences, then true events, then first/last occurrences on top
   df_occ_all <- rbind(
-    df_ext_obs,
+    df_occ,
+    df_orig_true,
     df_ext_true,
     df_orig_obs,
-    df_orig_true,
-    df_occ
+    df_ext_obs
   )
+  occ_types <- c("occ", "FO", "LO", "orig", "ext") # legend order
+  df_occ_all$type <- factor(df_occ_all$type, levels = occ_types)
+  occ_labels <- c(
+    occ = "Fossil occurrences",
+    FO = "First occurrences",
+    LO = "Last occurrences",
+    orig = "Originations",
+    ext = "Extinctions"
+  )
+  occ_shape  <- c(occ = 21, FO = 24, LO = 25, orig = 24, ext = 25)
+  occ_fill   <- c(occ = "black", FO = "black", LO = "black", orig = "white", ext = "white")
+  occ_colour <- c(occ = "black", FO = "white", LO = "white", orig = "black", ext = "black")
+  occ_size   <- c(occ = 0.7, FO = 1.6, LO = 1.6, orig = 1.3, ext = 1.3)
+  # one merged legend for all marker scales (identical guides are combined)
+  occ_guide <- guide_legend(position = "bottom", nrow = 1, order = 1)
 
   # background fill for origination and extinciton rate
   bg_fill_orig <- data.frame(y = seq(min(t), 1, by = 0.01))
@@ -434,25 +450,25 @@ line_plot_full <- function(
     ) +
     scale_linetype_manual(
       name = NULL,
-      values = c("lur" = "dashed", "uru" = "dashed", "or" = "solid")
+      values = c("lur" = "dashed", "uru" = "dashed", "or" = "solid"),
+      # upper and lower extensions look the same: one legend entry for both
+      breaks = c("or", "lur"),
+      labels = c(or = "Observed range", lur = "Lower/upper range extension")
     ) +
+    # markers: triangle direction = start (up) / end (down) of a range,
+    # fill = observed (black, white rim) / true (white, black outline), so all
+    # stay visible on the white, orange and blue backgrounds
+    new_scale_fill() +
     geom_point(
       data = df_occ_all,
-      aes(x = taxon, y = t, shape = type, color = type),
+      aes(x = taxon, y = t, shape = type, fill = type, colour = type, size = type),
+      stroke = 0.4,
       show.legend = ifelse(plot_occ_legend, NA, FALSE)
     ) +
-    scale_color_manual(
-      values = c(
-        ext = "black",
-        LO = "red",
-        occ = "black",
-        FO = "red",
-        orig = "black"
-      )
-    ) +
-    scale_shape_manual(
-      values = c(ext = 4, LO = 19, occ = 19, FO = 19, orig = 4)
-    ) +
+    scale_shape_manual(name = NULL, values = occ_shape, labels = occ_labels) +
+    scale_fill_manual(name = NULL, values = occ_fill, labels = occ_labels) +
+    scale_colour_manual(name = NULL, values = occ_colour, labels = occ_labels) +
+    scale_size_manual(name = NULL, values = occ_size, labels = occ_labels) +
     # labels for the rate pulses, inside the panel at the left edge
     annotate(
       "label",
@@ -476,8 +492,20 @@ line_plot_full <- function(
     ) +
     labs(x = "Taxon", y = "Time [Myr]", title = "True vs. observed ranges", tag = tag) +
     guides(
-      color = guide_legend(position = "bottom", order = 1),
-      linetype = guide_legend(position = "bottom", order = 2)
+      shape = occ_guide, fill = occ_guide, colour = occ_guide, size = occ_guide,
+      linetype = guide_legend(
+        position = "bottom", nrow = 1, order = 2,
+        theme = theme(legend.key.width = unit(7, "mm")) # long enough for the dashes
+      )
+    ) +
+    theme(
+      legend.margin = margin(0, 0, 0, 0),
+      legend.box.spacing = unit(2, "pt"),
+      legend.key.spacing.x = unit(4, "pt"),
+      legend.box = "vertical", # markers and lines in two rows
+      legend.spacing.y = unit(0, "pt"),
+      legend.key.height = unit(3, "mm"),
+      legend.key.spacing.y = unit(0, "pt")
     )
 
   # histograms: extinction/last occurrence on the left, origination/first

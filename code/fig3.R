@@ -1,4 +1,7 @@
 library(StratPal)
+library(ggplot2)
+
+source("code/plot_settings.R")
 
 set.seed(435821)
 
@@ -223,225 +226,105 @@ for (panel in names(li)) {
   )
 }
 
-extln <- split(df_lines, df_lines$panel)
-extbar <- split(df_lo, df_lo$panel)
-np <- length(extln)
-# plot panels
-pdf('figs/fig3.pdf', width = 4, height = 6)
-dev.control("enable") # record display list so the plot can be copied to png below
-pannum <- rep(seq(1:(2 * np)), time = rep(c(2, 1), np))
-matrix(pannum, 4, 9, byrow = T)
-par(oma = c(2, 2, 1, 1), mar = c(1, 1, 0.5, 0))
-layout(matrix(pannum, 4, 9, byrow = T))
-coltrue1 <- 'forestgreen' # color for true-extinctions line
-coltrue2 <- 'green' # color for true-extinctions background line
-borderobs <- 'gray40' # border color for observed extinctions
-colobs <- 'gray40' # bar color for observed extinctions
-colprob <- 'firebrick1' # fill color for sampling probability
-borderprob <- 'firebrick3' # border  color for sampling probability
-for (i in 1:np) {
-  h <- hist(
-    extbar[[i]]$lo,
-    plot = F,
-    breaks = seq(0, 3.2, length.out = 20)
-  )$counts
-  max(h) / max(extln[[i]]$ext)
-  if (i < 10) {
-    lnscalex <- max(h) / max(extln[[i]]$ext)
-  }
-  if (i > 9) {
-    lnscalex <- 0.2 * max(h) / max(extln[[i]]$ext)
-  }
-  lnscaley <- length(h) / max(extln[[i]]$t)
-  densplot <- density(extln[[i]]$sampling_prob)
-  barplot(h, horiz = T, space = 0, col = colobs, border = borderobs, axes = F)
-  points(
-    lnscalex * extln[[i]]$ext,
-    lnscaley * extln[[i]]$t,
-    type = 'l',
-    col = coltrue2,
-    lwd = 4,
-    lend = 2,
-    xpd = NA
+#### Plot #######################################################################
+# 4 x 3 grid: rows = extinction scenario, columns = sampling scenario. In each
+# panel: histogram of last occurrences (grey) with the true extinction rate
+# (green) on the left, sampling probability (red) on the right. x positions are
+# in panel units: histogram and rate within [0, w_hist], sampling probability
+# within [x_prob, x_prob + w_prob].
+col_true  <- "forestgreen" # true extinction rate
+col_true2 <- "green"       # halo around the extinction rate line
+col_obs   <- "gray40"      # last occurrences
+col_prob  <- "firebrick1"  # sampling probability, fill
+col_prob2 <- "firebrick3"  # sampling probability, border
+
+w_hist   <- 2
+x_prob   <- 2.3
+w_prob   <- 0.9
+prob_max <- 8   # sampling probability at full width
+breaks   <- seq(t_min, t_max, length.out = 20)
+stopifnot(max(df_lines$sampling_prob) <= prob_max)
+
+row_lab <- c("Sudden extinction", "Pulsed extinction",
+             "Gradual extinction", "Constant extinction")
+panel_info <- data.frame(
+  panel = names(li),
+  row   = factor(rep(row_lab, each = 3), levels = row_lab),
+  col   = rep(1:3, times = 4)
+)
+in_panel <- function(df) merge(df, panel_info, by = "panel")
+
+# histogram of last occurrences, scaled to the widest bar
+df_hist <- do.call(rbind, lapply(split(df_lo, df_lo$panel), function(d) {
+  h <- hist(d$lo, breaks = breaks, plot = FALSE)$counts
+  data.frame(panel = d$panel[1], ymin = head(breaks, -1), ymax = tail(breaks, -1),
+             xmax = w_hist * h / max(h))
+}))
+
+# true extinction rate, scaled to the widest bar (constant rates to 20 %)
+df_rate <- do.call(rbind, lapply(split(df_lines, df_lines$panel), function(d) {
+  s <- if (d$panel[1] %in% c("J", "K", "L")) 0.2 else 1
+  data.frame(panel = d$panel[1], t = d$t, x = s * w_hist * d$ext / max(d$ext))
+}))
+
+# sampling probability as a polygon against the time axis
+df_prob <- do.call(rbind, lapply(split(df_lines, df_lines$panel), function(d) {
+  data.frame(panel = d$panel[1],
+             x = x_prob + w_prob * c(0, d$sampling_prob, 0) / prob_max,
+             y = c(t_min, d$t, t_max))
+}))
+
+xlim <- c(-0.1, 3.3)
+ylim <- c(-0.55, 3.75) # room above the data for the panel letters
+txt  <- fs_text(spec$size_tick)
+arr  <- arrow(length = unit(1.2, "mm"), type = "open")
+
+p <- ggplot() +
+  geom_rect(data = in_panel(df_hist),
+            aes(xmin = 0, xmax = xmax, ymin = ymin, ymax = ymax),
+            fill = col_obs, colour = NA) +
+  geom_polygon(data = in_panel(df_prob), aes(x, y, group = panel),
+               fill = col_prob, colour = col_prob2, linewidth = lw_pt(0.5)) +
+  geom_path(data = in_panel(df_rate), aes(x, t, group = panel),
+            colour = col_true2, linewidth = lw_pt(3)) +
+  geom_path(data = in_panel(df_rate), aes(x, t, group = panel),
+            colour = col_true, linewidth = lw_pt(1.5)) +
+  # panel letters, top right
+  geom_text(data = panel_info, aes(x = xlim[2] - 0.08, y = ylim[2] - 0.05, label = panel),
+            hjust = 1, vjust = 1, fontface = "bold",
+            size = fs_text(spec$size_title), family = spec$font) +
+  # direction of time (panel A)
+  geom_segment(data = in_panel(data.frame(panel = "A")),
+               aes(x = 1.3, xend = 1.3, y = 1.0, yend = 1.6),
+               arrow = arr, linewidth = lw_pt(0.5)) +
+  geom_text(data = in_panel(data.frame(panel = "A")),
+            aes(x = 1.5, y = 1.3, label = "Time"),
+            angle = 90, size = txt, family = spec$font) +
+  # direction of the rate and probability axes (panel J)
+  geom_segment(data = in_panel(data.frame(panel = "J", x = c(0, x_prob),
+                                          clr = c(col_true, col_prob2))),
+               aes(x = x, xend = x + 0.6, y = -0.15, yend = -0.15, colour = clr),
+               arrow = arr, linewidth = lw_pt(0.5)) +
+  geom_text(data = in_panel(data.frame(panel = "J", x = c(0, x_prob),
+                                       label = c("Ext. rate", "Prob."),
+                                       clr = c(col_true, col_prob2))),
+            aes(x = x, y = -0.38, label = label, colour = clr),
+            hjust = 0, size = txt, family = spec$font) +
+  scale_colour_identity() +
+  facet_grid(rows = vars(row), cols = vars(col), switch = "y") +
+  coord_cartesian(xlim = xlim, ylim = ylim, expand = FALSE) +
+  theme_spec() +
+  theme(
+    axis.line        = element_blank(),
+    axis.ticks       = element_blank(),
+    axis.text        = element_blank(),
+    axis.title       = element_blank(),
+    panel.border     = element_rect(fill = NA, colour = "black", linewidth = lw_pt(0.75)),
+    panel.spacing    = unit(0, "pt"),
+    strip.placement  = "outside",
+    strip.background = element_blank(),
+    strip.text.x     = element_blank(),
+    strip.text.y.left = element_text(angle = 90, colour = col_true, size = spec$size_axis)
   )
-  points(
-    lnscalex * extln[[i]]$ext,
-    lnscaley * extln[[i]]$t,
-    type = 'l',
-    col = coltrue1,
-    lwd = 2,
-    lend = 2,
-    xpd = NA
-  )
-  mtext(side = 3, line = -0.6, adj = 1.75, cex = 0.8, LETTERS[i], xpd = NA)
-  if (i == 1) {
-    mtext(
-      side = 2,
-      'Sudden extinction',
-      cex = 0.7,
-      line = 0.5,
-      col = coltrue1,
-      xpd = NA
-    )
-  }
-  if (i == 4) {
-    mtext(
-      side = 2,
-      'Pulsed extinction',
-      cex = 0.7,
-      line = 0.5,
-      col = coltrue1,
-      xpd = NA
-    )
-  }
-  if (i == 7) {
-    mtext(
-      side = 2,
-      'Gradual extinction',
-      cex = 0.7,
-      line = 0.5,
-      col = coltrue1,
-      xpd = NA
-    )
-  }
-  if (i == 10) {
-    mtext(
-      side = 2,
-      'Constant extinction',
-      cex = 0.7,
-      line = 0.5,
-      col = coltrue1,
-      xpd = NA
-    )
-  }
-  if (i == 1) {
-    mtext(side = 2, adj = 0.3, line = -4, bquote("" %->% ""), cex = 0.9)
-  }
-  if (i == 1) {
-    mtext(side = 2, adj = 0.3, line = -5, 'TIME', cex = 0.7)
-  }
-  if (i == 10) {
-    mtext(
-      side = 1,
-      adj = 0.1,
-      line = 0.2,
-      'Ext. rate',
-      cex = 0.7,
-      col = coltrue1
-    )
-  }
-  if (i == 10) {
-    mtext(
-      side = 1,
-      adj = 0.1,
-      line = -0.4,
-      bquote("" %->% ""),
-      cex = 0.9,
-      col = coltrue1
-    )
-  }
-  plot(
-    y = extln[[i]]$t,
-    x = extln[[i]]$sampling_prob,
-    xlab = '',
-    ylab = '',
-    type = 'n',
-    axes = F,
-    xlim = c(0, 8)
-  )
-  polygon(
-    y = c(0, extln[[i]]$t, 3.2),
-    x = c(0, extln[[i]]$sampling_prob, 0),
-    col = colprob,
-    border = borderprob
-  )
-  if (i == 10) {
-    mtext(
-      side = 1,
-      adj = 0.03,
-      line = 0.2,
-      'Prob.',
-      cex = 0.7,
-      col = borderprob
-    )
-  }
-  if (i == 10) {
-    mtext(
-      side = 1,
-      adj = 0.03,
-      line = -0.4,
-      bquote("" %->% ""),
-      cex = 0.9,
-      col = borderprob
-    )
-  }
-}
-# add boxes
-x_min <- 0.95 * grconvertX(0, from = "ndc", to = "user")
-x_max <- 0.9 * grconvertX(1, from = "ndc", to = "user")
-y_min <- 0.6 * grconvertY(0, from = "ndc", to = "user")
-y_max <- 0.98 * grconvertY(1, from = "ndc", to = "user")
-x_divide1 <- grconvertX(1.15 / 3, from = "ndc", to = "user")
-x_divide2 <- grconvertX(2.05 / 3, from = "ndc", to = "user")
-y_divide1 <- grconvertY(1.13 / 4, from = "ndc", to = "user")
-y_divide2 <- grconvertY(2.05 / 4, from = "ndc", to = "user")
-y_divide3 <- grconvertY(3.01 / 4, from = "ndc", to = "user")
-mylwd <- 1
-mygridcol <- 'black'
-segments(
-  x_divide1,
-  y_min,
-  x_divide1,
-  y_max,
-  xpd = NA,
-  col = mygridcol,
-  lwd = mylwd
-)
-segments(
-  x_divide2,
-  y_min,
-  x_divide2,
-  y_max,
-  xpd = NA,
-  col = mygridcol,
-  lwd = mylwd
-)
-segments(
-  x_min,
-  y_divide1,
-  x_max,
-  y_divide1,
-  xpd = NA,
-  col = mygridcol,
-  lwd = mylwd
-)
-segments(
-  x_min,
-  y_divide2,
-  x_max,
-  y_divide2,
-  xpd = NA,
-  col = mygridcol,
-  lwd = mylwd
-)
-segments(
-  x_min,
-  y_divide3,
-  x_max,
-  y_divide3,
-  xpd = NA,
-  col = mygridcol,
-  lwd = mylwd
-)
-rect(
-  xleft = x_min,
-  ybottom = y_min,
-  xright = x_max,
-  ytop = y_max,
-  border = "black",
-  lwd = 1.5,
-  xpd = NA
-)
-dev.copy(png, 'figs/fig3.png', width = 4, height = 6, units = "in", res = 1200)
-dev.off() # png
-dev.off() # pdf
+p
+save_fig(p, "fig3", width = 100, height = 150)

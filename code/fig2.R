@@ -155,6 +155,11 @@ range_chart <- function(r, label, pleis) {
                size = 3.2 / .pt) +                      # last occurrences
     annotate("text", x = 3, y = 1.3, label = label, hjust = 0,
              size = fs_text(spec$size_axis), family = spec$font) +
+    # label on top of the grey range extensions (Pleistocene record)
+    annotate("label", x = 42, y = 36.3,
+             label = "Range extensions based on\nLate Pleistocene occurrences",
+             lineheight = 0.9, fill = alpha("white", 0.7), border.colour = NA,
+             size = fs_text(spec$size_tick), family = spec$font) +
     strat_scales(xlim = pad(c(0, 80)), clip = "off") +   # labels may sit in the margin
     scale_x_continuous(breaks = seq(0, 80, 20), guide = guide_axis(cap = "both")) +
     labs(x = "Species") +
@@ -179,7 +184,13 @@ legend_layers <- list(
                                 fill = col),
             colour = "black", linewidth = lw(0.4)),
   geom_text(data = fac_leg, aes(x = 7.5, y = y, label = facies), hjust = 0,
-            size = leg_txt, family = spec$font)
+            size = leg_txt, family = spec$font),
+  # systems tracts (column A), below the facies
+  annotate("text", x = 3, y = 16.8, label = "Systems tracts", hjust = 0, fontface = "bold",
+           size = leg_txt, family = spec$font),
+  annotate("text", x = 3, y = 18.4 + 1.8 * 0:2,
+           label = c("HST – Highstand", "TST – Transgressive", "LST – Lowstand"),
+           hjust = 0, size = leg_txt, family = spec$font)
 )
 
 p_obs <- range_chart(r_obs, paste(well, "observed"), pleis_obs) + legend_layers
